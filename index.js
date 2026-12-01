@@ -1,6 +1,7 @@
 ﻿const express = require('express');
 const cors = require('cors');
 const db = require('./db');
+const saleItemsRouter = require('./routes/saleItems');
 require('dotenv').config();
 
 const app = express();
@@ -13,6 +14,7 @@ app.get('/', (req, res) => {
   res.json({ message: 'API de VetCare activa' });
 });
 
+// Rutas auxiliares
 app.get('/api/categories', async (req, res) => {
   try {
     const { rows } = await db.query(
@@ -36,6 +38,9 @@ app.get('/api/suppliers', async (req, res) => {
     res.status(500).json({ error: 'Error interno del servidor' });
   }
 });
+
+// Módulo principal de Inventario
+app.use('/api/sale-items', saleItemsRouter);
 
 app.listen(PORT, () => {
   console.log('Servidor corriendo en http://localhost:' + PORT);
