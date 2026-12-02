@@ -1,36 +1,26 @@
 -- ============================================================================
 -- PROYECTO VETCARE - GRUPO 4: CRUD DE LA TABLA vetcare.products
--- Todas las consultas están diseñadas para ejecutarse parametrizadas ($1, $2...)
+-- Consultas escritas a mano y parametrizadas ($1, $2...)
 -- ============================================================================
 
 -- 1. LISTAR Y BUSCAR PRODUCTOS (GET /api/products)
-SELECT
-  p.id,
-  p.sku,
-  p.name,
-  p.sale_price,
-  p.stock,
-  p.is_active,
-  c.id AS category_id,
-  c.name AS category_name,
-  s.id AS supplier_id,
-  s.name AS supplier_name
+SELECT p.id, p.sku, p.name, p.sale_price, p.stock, p.is_active,
+       c.id AS category_id, c.name AS category_name,
+       s.id AS supplier_id, s.name AS supplier_name
 FROM vetcare.products p
-JOIN vetcare.categories c ON p.category_id = c.id
-JOIN vetcare.suppliers s ON p.supplier_id = s.id
-WHERE p.is_active = $1
-  AND (p.name ILIKE $2 OR p.sku ILIKE $2)
-ORDER BY p.name ASC
-LIMIT $3 OFFSET $4;
+JOIN vetcare.categories c ON c.id = p.category_id
+JOIN vetcare.suppliers  s ON s.id = p.supplier_id
+WHERE (p.name ILIKE $1 OR p.sku ILIKE $1)
+  AND ($2::int IS NULL OR p.category_id = $2)
+ORDER BY p.name ASC;
 
 -- 2. CONSULTAR UN PRODUCTO POR ID (GET /api/products/:id)
-SELECT
-  p.*,
-  c.name AS category_name,
-  s.name AS supplier_name
+SELECT p.*,
+       c.name AS category_name,
+       s.name AS supplier_name
 FROM vetcare.products p
-JOIN vetcare.categories c ON p.category_id = c.id
-JOIN vetcare.suppliers s ON p.supplier_id = s.id
+JOIN vetcare.categories c ON c.id = p.category_id
+JOIN vetcare.suppliers  s ON s.id = p.supplier_id
 WHERE p.id = $1;
 
 -- 3. CREAR NUEVO PRODUCTO (POST /api/products)

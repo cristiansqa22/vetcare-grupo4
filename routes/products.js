@@ -2,105 +2,25 @@
 const router = express.Router();
 const db = require('../db');
 
-// 1. GET /api/products - Listar productos con JOIN, filtros, orden y paginación
+// 1. GET /api/products - Listar todos los productos con JOIN + búsqueda y filtro por categoría
 router.get('/', async (req, res) => {
+  const q = `%${req.query.q || ''}%`;
+  const categoryId = req.query.category_id ? parseInt(req.query.category_id, 10) : null;
+
   try {
-    const {
-      q,
-      category_id,
-      supplier_id,
-      min_price,
-      max_price,
-      is_active = 'true',
-      sort = 'name_asc',
-      limit = 20,
-      offset = 0
-    } = req.query;
-
-    const conditions = [];
-    const values = [];
-
-    if (is_active !== 'all') {
-      values.push(is_active === 'true');
-      conditions.push(`p.is_active = $${values.length}`);
-    }
-
-    if (q) {
-      values.push(`%${q}%`);
-      conditions.push(`(p.name ILIKE $${values.length} OR p.sku ILIKE $${values.length})`);
-    }
-
-    if (category_id) {
-      values.push(parseInt(category_id, 10));
-      conditions.push(`p.category_id = $${values.length}`);
-    }
-
-    if (supplier_id) {
-      values.push(parseInt(supplier_id, 10));
-      conditions.push(`p.supplier_id = $${values.length}`);
-    }
-
-    if (min_price) {
-      values.push(parseFloat(min_price));
-      conditions.push(`p.sale_price >= $${values.length}`);
-    }
-
-    if (max_price) {
-      values.push(parseFloat(max_price));
-      conditions.push(`p.sale_price <= $${values.length}`);
-    }
-
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
-    let orderBy = 'p.name ASC';
-    if (sort === 'name_desc') orderBy = 'p.name DESC';
-    if (sort === 'price_asc') orderBy = 'p.sale_price ASC';
-    if (sort === 'price_desc') orderBy = 'p.sale_price DESC';
-
-    const parsedLimit = parseInt(limit, 10) || 20;
-    const parsedOffset = parseInt(offset, 10) || 0;
-    const filterValues = [...values];
-
-    values.push(parsedLimit);
-    const limitParamIndex = values.length;
-    values.push(parsedOffset);
-    const offsetParamIndex = values.length;
-
-    const queryText = `
-      SELECT
-        p.id,
-        p.sku,
-        p.name,
-        p.sale_price,
-        p.stock,
-        p.is_active,
-        c.id AS category_id,
-        c.name AS category_name,
-        s.id AS supplier_id,
-        s.name AS supplier_name
-      FROM vetcare.products p
-      JOIN vetcare.categories c ON p.category_id = c.id
-      JOIN vetcare.suppliers s ON p.supplier_id = s.id
-      ${whereClause}
-      ORDER BY ${orderBy}
-      LIMIT $${limitParamIndex} OFFSET $${offsetParamIndex}
-    `;
-
-    const countQuery = `
-      SELECT COUNT(*) AS total
-      FROM vetcare.products p
-      ${whereClause}
-    `;
-
-    const { rows } = await db.query(queryText, values);
-    const countResult = await db.query(countQuery, filterValues);
-
-    res.json({
-      total: parseInt(countResult.rows[0].total, 10),
-      limit: parsedLimit,
-      offset: parsedOffset,
-      items: rows
-    });
+    const { rows } = await db.query(
+      `SELECT p.id, p.sku, p.name, p.sale_price, p.stock, p.is_active,
+              c.id AS category_id, c.name AS category_name,
+              s.id AS supplier_id, s.name AS supplier_name
+       FROM vetcare.products p
+       JOIN vetcare.categories c ON c.id = p.category_id
+       JOIN vetcare.suppliers  s ON s.id = p.supplier_id
+       WHERE (p.name ILIKE $1 OR p.sku ILIKE $1)
+         AND ($2::int IS NULL OR p.category_id = $2)
+       ORDER BY p.name ASC`,
+      [q, categoryId]
+    );
+    res.json(rows);
   } catch (error) {
     manejarError(error, res);
   }
@@ -109,17 +29,15 @@ router.get('/', async (req, res) => {
 // 2. GET /api/products/:id - Obtener un producto por ID
 router.get('/:id', async (req, res) => {
   try {
-    const { id } = req.params;
     const { rows } = await db.query(
-      `SELECT
-        p.*,
-        c.name AS category_name,
-        s.name AS supplier_name
+      `SELECT p.*,
+              c.name AS category_name,
+              s.name AS supplier_name
        FROM vetcare.products p
-       JOIN vetcare.categories c ON p.category_id = c.id
-       JOIN vetcare.suppliers s ON p.supplier_id = s.id
+       JOIN vetcare.categories c ON c.id = p.category_id
+       JOIN vetcare.suppliers  s ON s.id = p.supplier_id
        WHERE p.id = $1`,
-      [id]
+      [req.params.id]
     );
 
     if (rows.length === 0) {
@@ -155,15 +73,7 @@ router.post('/', async (req, res) => {
         (sku, name, category_id, supplier_id, sale_price, stock, is_active)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [
-        sku.trim(),
-        name.trim(),
-        category_id,
-        supplier_id,
-        sale_price,
-        stock,
-        is_active
-      ]
+      [sku.trim(), name.trim(), category_id, supplier_id, sale_price, stock, is_active]
     );
 
     res.status(201).json(rows[0]);
@@ -215,13 +125,12 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// 5. DELETE /api/products/:id - Eliminar producto (con protección de llave foránea)
+// 5. DELETE /api/products/:id - Eliminar producto
 router.delete('/:id', async (req, res) => {
   try {
-    const { id } = req.params;
     const { rowCount } = await db.query(
       'DELETE FROM vetcare.products WHERE id = $1',
-      [id]
+      [req.params.id]
     );
 
     if (rowCount === 0) {
@@ -251,7 +160,7 @@ function validarProducto({ sku, name, category_id, supplier_id, sale_price, stoc
   return null;
 }
 
-// Manejo de errores de PostgreSQL
+// Traducción de errores de PostgreSQL a mensajes claros
 function manejarError(error, res) {
   if (error.code === '23505') {
     return res.status(409).json({ error: 'Ya existe un producto con ese SKU' });
@@ -264,6 +173,12 @@ function manejarError(error, res) {
   }
   if (error.code === '23514') {
     return res.status(400).json({ error: 'El precio o el stock no cumplen con los valores permitidos' });
+  }
+  if (error.code === '22P02') {
+    return res.status(400).json({ error: 'El identificador proporcionado no es válido' });
+  }
+  if (error.code === '23502') {
+    return res.status(400).json({ error: 'Faltan campos obligatorios' });
   }
   console.error('Error en products:', error);
   return res.status(500).json({ error: 'Error interno del servidor' });
