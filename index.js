@@ -2,6 +2,7 @@
 const cors = require('cors');
 const db = require('./db');
 const productsRouter = require('./routes/products');
+const reportsRouter = require('./routes/reports');
 require('dotenv').config();
 
 const app = express();
@@ -41,7 +42,7 @@ app.get('/api/suppliers', async (req, res) => {
 
 // Módulo principal: CRUD de Productos (Grupo 4)
 app.use('/api/products', productsRouter);
-
+app.use('/api/reports', reportsRouter);
 app.listen(PORT, () => {
   console.log('Servidor corriendo en http://localhost:' + PORT);
 });
