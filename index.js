@@ -1,5 +1,6 @@
 ﻿const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const db = require('./db');
 const productsRouter = require('./routes/products');
 const reportsRouter = require('./routes/reports');
@@ -11,7 +12,10 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-app.get('/', (req, res) => {
+// Servir el frontend (HTML, CSS y JS) desde la carpeta public/
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/api/status', (req, res) => {
   res.json({ message: 'API de VetCare activa' });
 });
 
