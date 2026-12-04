@@ -1,57 +1,80 @@
 ﻿const express = require('express');
 const router = express.Router();
-const db = require('../db');
+const database = require('../db');
 
-// 1. GET /api/products - Listar todos los productos con JOIN + búsqueda y filtro por categoría
-router.get('/', async (req, res) => {
-  const q = `%${req.query.q || ''}%`;
-  const categoryId = req.query.category_id ? parseInt(req.query.category_id, 10) : null;
+
+router.get('/', async (request, response) => {
+  const searchText = request.query.q || '';
+  const searchPattern = `%${searchText}%`;
+  const categoryId = request.query.category_id
+    ? parseInt(request.query.category_id, 10)
+    : null;
 
   try {
-    const { rows } = await db.query(
-      `SELECT p.id, p.sku, p.name, p.sale_price, p.stock, p.is_active,
-              c.id AS category_id, c.name AS category_name,
-              s.id AS supplier_id, s.name AS supplier_name
-       FROM vetcare.products p
-       JOIN vetcare.categories c ON c.id = p.category_id
-       JOIN vetcare.suppliers  s ON s.id = p.supplier_id
-       WHERE (p.name ILIKE $1 OR p.sku ILIKE $1)
-         AND ($2::int IS NULL OR p.category_id = $2)
-       ORDER BY p.name ASC`,
-      [q, categoryId]
+    const queryResult = await database.query(
+      `SELECT t1.id,
+              t1.sku,
+              t1.name,
+              t1.sale_price,
+              t1.stock,
+              t1.is_active,
+              t2.id   AS category_id,
+              t2.name AS category_name,
+              t3.id   AS supplier_id,
+              t3.name AS supplier_name
+       FROM vetcare.products t1
+       JOIN vetcare.categories t2 ON t2.id = t1.category_id
+       JOIN vetcare.suppliers  t3 ON t3.id = t1.supplier_id
+       WHERE (t1.name ILIKE $1 OR t1.sku ILIKE $1)
+         AND ($2::int IS NULL OR t1.category_id = $2)
+       ORDER BY t1.name ASC`,
+      [searchPattern, categoryId]
     );
-    res.json(rows);
-  } catch (error) {
-    manejarError(error, res);
+
+    return response.status(200).json(queryResult.rows);
+  } catch (databaseError) {
+    return handleDatabaseError(databaseError, response);
   }
 });
 
-// 2. GET /api/products/:id - Obtener un producto por ID
-router.get('/:id', async (req, res) => {
+
+router.get('/:id', async (request, response) => {
+  const productId = request.params.id;
+
   try {
-    const { rows } = await db.query(
-      `SELECT p.*,
-              c.name AS category_name,
-              s.name AS supplier_name
-       FROM vetcare.products p
-       JOIN vetcare.categories c ON c.id = p.category_id
-       JOIN vetcare.suppliers  s ON s.id = p.supplier_id
-       WHERE p.id = $1`,
-      [req.params.id]
+    const queryResult = await database.query(
+      `SELECT t1.id,
+              t1.sku,
+              t1.name,
+              t1.sale_price,
+              t1.stock,
+              t1.is_active,
+              t1.category_id,
+              t2.name AS category_name,
+              t1.supplier_id,
+              t3.name AS supplier_name
+       FROM vetcare.products t1
+       JOIN vetcare.categories t2 ON t2.id = t1.category_id
+       JOIN vetcare.suppliers  t3 ON t3.id = t1.supplier_id
+       WHERE t1.id = $1`,
+      [productId]
     );
 
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Producto no encontrado' });
+    if (queryResult.rows.length === 0) {
+      return response.status(404).json({
+        status: 404,
+        error: 'Producto no encontrado'
+      });
     }
 
-    res.json(rows[0]);
-  } catch (error) {
-    manejarError(error, res);
+    return response.status(200).json(queryResult.rows[0]);
+  } catch (databaseError) {
+    return handleDatabaseError(databaseError, response);
   }
 });
 
-// 3. POST /api/products - Crear nuevo producto
-router.post('/', async (req, res) => {
+
+router.post('/', async (request, response) => {
   const {
     sku,
     name,
@@ -60,31 +83,49 @@ router.post('/', async (req, res) => {
     sale_price,
     stock = 0,
     is_active = true
-  } = req.body;
+  } = request.body;
 
-  const errorValidacion = validarProducto({ sku, name, category_id, supplier_id, sale_price, stock });
-  if (errorValidacion) {
-    return res.status(400).json({ error: errorValidacion });
+  const validationErrorMessage = validateProductFields({
+    sku,
+    name,
+    category_id,
+    supplier_id,
+    sale_price,
+    stock
+  });
+
+  if (validationErrorMessage) {
+    return response.status(400).json({
+      status: 400,
+      error: validationErrorMessage
+    });
   }
 
   try {
-    const { rows } = await db.query(
+    const insertResult = await database.query(
       `INSERT INTO vetcare.products
         (sku, name, category_id, supplier_id, sale_price, stock, is_active)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [sku.trim(), name.trim(), category_id, supplier_id, sale_price, stock, is_active]
+      [
+        sku.trim(),
+        name.trim(),
+        category_id,
+        supplier_id,
+        sale_price,
+        stock,
+        is_active
+      ]
     );
 
-    res.status(201).json(rows[0]);
-  } catch (error) {
-    manejarError(error, res);
+    return response.status(201).json(insertResult.rows[0]);
+  } catch (databaseError) {
+    return handleDatabaseError(databaseError, response);
   }
 });
 
-// 4. PUT /api/products/:id - Actualizar producto existente
-router.put('/:id', async (req, res) => {
-  const { id } = req.params;
+router.put('/:id', async (request, response) => {
+  const productId = request.params.id;
   const {
     sku,
     name,
@@ -93,15 +134,26 @@ router.put('/:id', async (req, res) => {
     sale_price,
     stock,
     is_active = true
-  } = req.body;
+  } = request.body;
 
-  const errorValidacion = validarProducto({ sku, name, category_id, supplier_id, sale_price, stock });
-  if (errorValidacion) {
-    return res.status(400).json({ error: errorValidacion });
+  const validationErrorMessage = validateProductFields({
+    sku,
+    name,
+    category_id,
+    supplier_id,
+    sale_price,
+    stock
+  });
+
+  if (validationErrorMessage) {
+    return response.status(400).json({
+      status: 400,
+      error: validationErrorMessage
+    });
   }
 
   try {
-    const { rows } = await db.query(
+    const updateResult = await database.query(
       `UPDATE vetcare.products
        SET sku = $1,
            name = $2,
@@ -112,39 +164,58 @@ router.put('/:id', async (req, res) => {
            is_active = $7
        WHERE id = $8
        RETURNING *`,
-      [sku.trim(), name.trim(), category_id, supplier_id, sale_price, stock, is_active, id]
+      [
+        sku.trim(),
+        name.trim(),
+        category_id,
+        supplier_id,
+        sale_price,
+        stock,
+        is_active,
+        productId
+      ]
     );
 
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Producto no encontrado' });
+    if (updateResult.rows.length === 0) {
+      return response.status(404).json({
+        status: 404,
+        error: 'Producto no encontrado'
+      });
     }
 
-    res.json(rows[0]);
-  } catch (error) {
-    manejarError(error, res);
+    return response.status(200).json(updateResult.rows[0]);
+  } catch (databaseError) {
+    return handleDatabaseError(databaseError, response);
   }
 });
 
-// 5. DELETE /api/products/:id - Eliminar producto
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', async (request, response) => {
+  const productId = request.params.id;
+
   try {
-    const { rowCount } = await db.query(
+    const deleteResult = await database.query(
       'DELETE FROM vetcare.products WHERE id = $1',
-      [req.params.id]
+      [productId]
     );
 
-    if (rowCount === 0) {
-      return res.status(404).json({ error: 'Producto no encontrado' });
+    if (deleteResult.rowCount === 0) {
+      return response.status(404).json({
+        status: 404,
+        error: 'Producto no encontrado'
+      });
     }
 
-    res.json({ mensaje: 'Producto eliminado correctamente' });
-  } catch (error) {
-    manejarError(error, res);
+    return response.status(200).json({
+      status: 200,
+      mensaje: 'Producto eliminado correctamente'
+    });
+  } catch (databaseError) {
+    return handleDatabaseError(databaseError, response);
   }
 });
 
-// Validación de reglas de negocio (Reto del Grupo 4: precio y stock)
-function validarProducto({ sku, name, category_id, supplier_id, sale_price, stock }) {
+
+function validateProductFields({ sku, name, category_id, supplier_id, sale_price, stock }) {
   if (!sku || !String(sku).trim() || !name || !String(name).trim()) {
     return 'El SKU y el nombre del producto son obligatorios';
   }
@@ -160,28 +231,50 @@ function validarProducto({ sku, name, category_id, supplier_id, sale_price, stoc
   return null;
 }
 
-// Traducción de errores de PostgreSQL a mensajes claros
-function manejarError(error, res) {
-  if (error.code === '23505') {
-    return res.status(409).json({ error: 'Ya existe un producto con ese SKU' });
+
+function handleDatabaseError(databaseError, response) {
+  if (databaseError.code === '23505') {
+    return response.status(409).json({
+      status: 409,
+      error: 'Ya existe un producto con ese SKU'
+    });
   }
-  if (error.code === '23503' && error.message.includes('sale_items')) {
-    return res.status(409).json({ error: 'No se puede eliminar: el producto tiene ventas registradas' });
+  if (databaseError.code === '23503' && databaseError.message.includes('sale_items')) {
+    return response.status(409).json({
+      status: 409,
+      error: 'No se puede eliminar: el producto tiene ventas registradas'
+    });
   }
-  if (error.code === '23503') {
-    return res.status(400).json({ error: 'La categoría o el proveedor seleccionado no existe' });
+  if (databaseError.code === '23503') {
+    return response.status(400).json({
+      status: 400,
+      error: 'La categoría o el proveedor seleccionado no existe'
+    });
   }
-  if (error.code === '23514') {
-    return res.status(400).json({ error: 'El precio o el stock no cumplen con los valores permitidos' });
+  if (databaseError.code === '23514') {
+    return response.status(400).json({
+      status: 400,
+      error: 'El precio o el stock no cumplen con los valores permitidos'
+    });
   }
-  if (error.code === '22P02') {
-    return res.status(400).json({ error: 'El identificador proporcionado no es válido' });
+  if (databaseError.code === '22P02') {
+    return response.status(400).json({
+      status: 400,
+      error: 'El identificador proporcionado no es válido'
+    });
   }
-  if (error.code === '23502') {
-    return res.status(400).json({ error: 'Faltan campos obligatorios' });
+  if (databaseError.code === '23502') {
+    return response.status(400).json({
+      status: 400,
+      error: 'Faltan campos obligatorios'
+    });
   }
-  console.error('Error en products:', error);
-  return res.status(500).json({ error: 'Error interno del servidor' });
+
+  console.error('Error en products:', databaseError);
+  return response.status(500).json({
+    status: 500,
+    error: 'Error interno del servidor'
+  });
 }
 
 module.exports = router;
