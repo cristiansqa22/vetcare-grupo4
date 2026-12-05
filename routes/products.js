@@ -4,7 +4,7 @@ const database = require('../db');
 
 
 router.get('/', async (request, response) => {
-  const searchText = request.query.q || '';
+ const searchText = request.query.search || '';
   const searchPattern = `%${searchText}%`;
   const categoryId = request.query.category_id
     ? parseInt(request.query.category_id, 10)

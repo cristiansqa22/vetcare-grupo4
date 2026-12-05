@@ -3,7 +3,7 @@
 -- Consultas escritas a mano y parametrizadas ($1, $2...)
 -- ============================================================================
 
--- 1. LISTAR Y BUSCAR PRODUCTOS (GET /api/products)
+-- 1. LISTAR Y BUSCAR PRODUCTOS (GET /api/products?search=...&category_id=...)
 SELECT t1.id,
        t1.sku,
        t1.name,
