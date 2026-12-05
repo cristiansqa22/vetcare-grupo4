@@ -1,47 +1,49 @@
 ﻿const express = require('express');
 const cors = require('cors');
-const db = require('./db');
+const path = require('path');
+const databasePool = require('./db');
 const saleItemsRouter = require('./routes/saleItems');
+const reportsRouter = require('./routes/reports');
 require('dotenv').config();
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+const expressApp = express();
+const serverPort = process.env.PORT || 3000;
 
-app.use(cors());
-app.use(express.json());
+expressApp.use(cors());
+expressApp.use(express.json());
+expressApp.use(express.static(path.join(__dirname, 'public')));
 
-app.get('/', (req, res) => {
-  res.json({ message: 'API de VetCare activa' });
+expressApp.get('/api/health', (httpRequest, httpResponse) => {
+  httpResponse.status(200).json({ message: 'API de VetCare activa' });
 });
 
-// Rutas auxiliares
-app.get('/api/categories', async (req, res) => {
+expressApp.get('/api/categories', async (httpRequest, httpResponse) => {
   try {
-    const { rows } = await db.query(
-      'SELECT id, name FROM vetcare.categories ORDER BY name ASC'
+    const queryResult = await databasePool.query(
+      'SELECT t1.id, t1.name FROM vetcare.categories t1 ORDER BY t1.name ASC'
     );
-    res.json(rows);
-  } catch (error) {
-    console.error('Error al obtener categorías:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    httpResponse.status(200).json(queryResult.rows);
+  } catch (databaseError) {
+    console.error('Error al obtener categorias:', databaseError);
+    httpResponse.status(500).json({ error: 'Error interno del servidor' });
   }
 });
 
-app.get('/api/suppliers', async (req, res) => {
+expressApp.get('/api/suppliers', async (httpRequest, httpResponse) => {
   try {
-    const { rows } = await db.query(
-      'SELECT id, tax_id, name, contact_name, phone, email, city FROM vetcare.suppliers ORDER BY name ASC'
+    const queryResult = await databasePool.query(
+      'SELECT t1.id, t1.tax_id, t1.name, t1.contact_name, t1.phone, t1.email, t1.city FROM vetcare.suppliers t1 ORDER BY t1.name ASC'
     );
-    res.json(rows);
-  } catch (error) {
-    console.error('Error al obtener proveedores:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    httpResponse.status(200).json(queryResult.rows);
+  } catch (databaseError) {
+    console.error('Error al obtener proveedores:', databaseError);
+    httpResponse.status(500).json({ error: 'Error interno del servidor' });
   }
 });
 
-// Módulo principal de Inventario
-app.use('/api/sale-items', saleItemsRouter);
+expressApp.use('/api/sale-items', saleItemsRouter);
+expressApp.use('/api/reports', reportsRouter);
 
-app.listen(PORT, () => {
-  console.log('Servidor corriendo en http://localhost:' + PORT);
+expressApp.listen(serverPort, () => {
+  console.log('Servidor corriendo en http://localhost:' + serverPort);
 });
