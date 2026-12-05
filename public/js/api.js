@@ -53,7 +53,7 @@ async function requestApi(route, requestOptions = {}) {
   return { httpStatus: httpResponse.status, data: responseData };
 }
 
-// Cada función = una ruta del backend (útil para explicar en la sustentación)
+// Cada función = una ruta del backend
 const api = {
   listProducts: (searchText = '', categoryId = '') => {
     const queryParams = new URLSearchParams();
