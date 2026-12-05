@@ -2,7 +2,7 @@
 const cors = require('cors');
 const path = require('path');
 const databasePool = require('./db');
-const saleItemsRouter = require('./routes/saleItems');
+const productsRouter = require('./routes/products');
 const reportsRouter = require('./routes/reports');
 require('dotenv').config();
 
@@ -41,7 +41,8 @@ expressApp.get('/api/suppliers', async (httpRequest, httpResponse) => {
   }
 });
 
-expressApp.use('/api/sale-items', saleItemsRouter);
+expressApp.use('/api/sale-items', productsRouter);
+expressApp.use('/api/products', productsRouter);
 expressApp.use('/api/reports', reportsRouter);
 
 expressApp.listen(serverPort, () => {
