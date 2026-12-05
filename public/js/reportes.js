@@ -1,84 +1,101 @@
 // ===== Página de reportes: cada tarjeta llama a una ruta de /api/reports =====
-const REPORTES = [
-  { ruta: 'productos-vendidos',     titulo: 'Productos vendidos',
-    pregunta: '¿Qué productos se han vendido, a qué cliente y de qué categoría?' },
-  { ruta: 'sin-ventas',             titulo: 'Productos sin ventas',
-    pregunta: '¿Qué productos del catálogo nunca se han vendido?' },
-  { ruta: 'ventas-categoria',       titulo: 'Ventas por categoría',
-    pregunta: '¿Cuántas unidades se vendieron y cuánto se facturó por categoría?' },
-  { ruta: 'proveedores-destacados', titulo: 'Proveedores destacados',
-    pregunta: '¿Qué proveedores surten más de 5 productos distintos y cuánto stock acumulan?' }
+const REPORTS = [
+  { route: 'productos-vendidos',     title: 'Productos vendidos',
+    question: '¿Qué productos se han vendido, a qué cliente y de qué categoría?' },
+  { route: 'sin-ventas',             title: 'Productos sin ventas',
+    question: '¿Qué productos del catálogo nunca se han vendido?' },
+  { route: 'ventas-categoria',       title: 'Ventas por categoría',
+    question: '¿Cuántas unidades se vendieron y cuánto se facturó por categoría?' },
+  { route: 'proveedores-destacados', title: 'Proveedores destacados',
+    question: '¿Qué proveedores surten más de 5 productos distintos y cuánto stock acumulan?' }
 ];
 
 // Columnas que no deben formatearse como número
-const SIN_FORMATO = /^(id|venta|sku)$/i;
-// precio_*, total_facturado = dinero. stock_total es una cantidad, no dinero.
-const ES_DINERO = /precio|facturado/i;
-const ES_FECHA = /fecha/i;
+const NO_FORMAT_COLUMNS = /^(id|venta|sku)$/i;
+// precio_*, unit_price, total_facturado = dinero. stock_total es una cantidad, no dinero.
+const MONEY_COLUMNS = /precio|price|facturado/i;
+const DATE_COLUMNS = /fecha|_at$/i;
 
-function etiqueta(clave) {
-  const t = clave.replace(/_/g, ' ');
-  return t.charAt(0).toUpperCase() + t.slice(1);
+// Títulos de columna para nombres de campo en inglés
+const COLUMN_LABELS = {
+  sold_at: 'Fecha de venta',
+  quantity: 'Cantidad',
+  unit_price: 'Precio unitario',
+  name: 'Nombre'
+};
+
+function buildColumnLabel(columnName) {
+  if (COLUMN_LABELS[columnName]) return COLUMN_LABELS[columnName];
+  const text = columnName.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function formatear(clave, valor) {
-  if (valor === null || valor === undefined) return '—';
-  if (SIN_FORMATO.test(clave)) return String(valor);
-  if (ES_FECHA.test(clave)) {
-    const f = new Date(valor);
-    return isNaN(f) ? String(valor) : f.toLocaleDateString('es-CO');
-  }
-  if (valor !== '' && !isNaN(Number(valor))) {
-    return ES_DINERO.test(clave) ? pesos(valor) : Number(valor).toLocaleString('es-CO');
-  }
-  return String(valor);
-}
+const isNumericValue = (columnName, value) =>
+  !NO_FORMAT_COLUMNS.test(columnName) && value !== '' && value != null && !isNaN(Number(value));
 
-const esNumero = (clave, valor) => !SIN_FORMATO.test(clave) && valor !== '' && valor != null && !isNaN(Number(valor));
+function formatCell(columnName, value) {
+  if (value === null || value === undefined) return '—';
+  if (NO_FORMAT_COLUMNS.test(columnName)) return String(value);
+  if (DATE_COLUMNS.test(columnName)) {
+    const date = new Date(value);
+    return isNaN(date) ? String(value) : date.toLocaleDateString('es-CO');
+  }
+  if (isNumericValue(columnName, value)) {
+    return MONEY_COLUMNS.test(columnName) ? formatCurrency(value) : Number(value).toLocaleString('es-CO');
+  }
+  return String(value);
+}
 
 // El backend puede devolver un arreglo directo o un objeto que lo contiene
-function extraerFilas(datos) {
-  if (Array.isArray(datos)) return datos;
-  if (datos && typeof datos === 'object') {
-    const arreglo = Object.values(datos).find(Array.isArray);
-    if (arreglo) return arreglo;
+function extractRows(responseData) {
+  if (Array.isArray(responseData)) return responseData;
+  if (responseData && typeof responseData === 'object') {
+    const rowsArray = Object.values(responseData).find(Array.isArray);
+    if (rowsArray) return rowsArray;
   }
   return [];
 }
 
-function tablaDe(filas) {
-  const columnas = Object.keys(filas[0]);
-  return el('div', { class: 'table-wrap' },
-    el('table', {},
-      el('thead', {}, el('tr', {},
-        columnas.map(c => el('th', { class: esNumero(c, filas[0][c]) ? 'num' : '', text: etiqueta(c) })))),
-      el('tbody', {}, filas.map(f => el('tr', {},
-        columnas.map(c => el('td', { class: esNumero(c, f[c]) ? 'num' : '', text: formatear(c, f[c]) })))))
+function buildReportTable(rows) {
+  const columnNames = Object.keys(rows[0]);
+  return buildElement('div', { class: 'table-wrap' },
+    buildElement('table', {},
+      buildElement('thead', {}, buildElement('tr', {},
+        columnNames.map(columnName => buildElement('th', {
+          class: isNumericValue(columnName, rows[0][columnName]) ? 'num' : '',
+          text: buildColumnLabel(columnName)
+        })))),
+      buildElement('tbody', {}, rows.map(row => buildElement('tr', {},
+        columnNames.map(columnName => buildElement('td', {
+          class: isNumericValue(columnName, row[columnName]) ? 'num' : '',
+          text: formatCell(columnName, row[columnName])
+        })))))
     )
   );
 }
 
-async function cargarReporte(def, contenedor) {
-  contenedor.append(el('p', { class: 'estado', text: 'Cargando…' }));
+async function loadReport(report, container) {
+  container.append(buildElement('p', { class: 'estado', text: 'Cargando…' }));
   try {
-    const filas = extraerFilas(await api.reporte(def.ruta));
-    contenedor.replaceChildren(
-      filas.length
-        ? tablaDe(filas)
-        : el('p', { class: 'estado', text: 'Este reporte no tiene resultados.' })
+    const { data } = await api.getReport(report.route);
+    const rows = extractRows(data);
+    container.replaceChildren(
+      rows.length
+        ? buildReportTable(rows)
+        : buildElement('p', { class: 'estado', text: 'Este reporte no tiene resultados.' })
     );
-    contenedor.dataset.total = filas.length;
-  } catch (e) {
-    contenedor.replaceChildren(el('p', { class: 'estado error', role: 'alert', text: e.message }));
+    container.dataset.total = rows.length;
+  } catch (apiError) {
+    container.replaceChildren(buildElement('p', { class: 'estado error', role: 'alert', text: apiError.message }));
   }
 }
 
-const raiz = document.getElementById('reportes');
-REPORTES.forEach(def => {
-  const cuerpo = el('div');
-  raiz.append(el('section', { class: 'reporte' },
-    el('header', {}, el('h2', { text: def.titulo }), el('p', { text: def.pregunta })),
-    cuerpo
+const reportsRoot = document.getElementById('reportes');
+REPORTS.forEach(report => {
+  const reportBody = buildElement('div');
+  reportsRoot.append(buildElement('section', { class: 'reporte' },
+    buildElement('header', {}, buildElement('h2', { text: report.title }), buildElement('p', { text: report.question })),
+    reportBody
   ));
-  cargarReporte(def, cuerpo);
+  loadReport(report, reportBody);
 });

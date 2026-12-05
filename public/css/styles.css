@@ -99,15 +99,29 @@ dialog h2 { font-size: 1.25rem; }
   background: var(--peligro-fondo); color: var(--peligro);
   border: 1px solid #e5b9b5; border-radius: 6px; padding: .6rem .8rem;
 }
+.form-error.warning { background: var(--aviso-fondo); color: var(--aviso); border-color: #e6cf94; }
 .oculto { display: none !important; }
+
+.obligatorio { color: var(--peligro); font-weight: 700; }
+.leyenda { margin: -.4rem 0 0; font-size: .85rem; color: var(--tinta-suave); }
+.ayuda { margin: -.5rem 0 0; font-size: .85rem; color: var(--tinta-suave); }
+
+.paginacion { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem; margin-top: 1rem; }
+.paginacion:empty { display: none; }
+.page-btn { min-width: 2.5rem; padding: .45rem .75rem; }
+.page-btn[aria-current="page"] { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+.page-btn:disabled { opacity: .45; cursor: not-allowed; }
+.page-btn:disabled:hover { background: var(--superficie); }
+.page-gap { color: var(--tinta-suave); padding: 0 .25rem; }
 
 #toasts { position: fixed; right: 1rem; bottom: 1rem; display: grid; gap: .5rem; z-index: 10; }
 .toast {
   padding: .7rem 1rem; border-radius: 6px; max-width: 340px;
   box-shadow: 0 6px 18px rgba(0,0,0,.2); font-weight: 500;
 }
-.toast.ok { background: var(--exito); color: #fff; }
-.toast.error { background: var(--peligro); color: #fff; }
+.toast.success { background: var(--exito); color: #fff; }
+.toast.warning { background: var(--aviso); color: #fff; }
+.toast.danger { background: var(--peligro); color: #fff; }
 
 .reporte {
   background: var(--superficie); border: 1px solid var(--linea);

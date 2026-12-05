@@ -33,53 +33,57 @@
         <thead>
           <tr>
             <th>SKU</th><th>Producto</th><th>Categoría</th><th>Proveedor</th>
-            <th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th>Acciones</th>
+            <th class="num">Precio</th><th class="num">Stock</th><th title="Activo: disponible para la venta. Inactivo: fuera del catálogo, pero se conserva en la base.">Estado</th><th>Acciones</th>
           </tr>
         </thead>
         <tbody id="tabla-body"></tbody>
       </table>
     </div>
+
+    <nav id="paginacion" class="paginacion" aria-label="Paginación de productos"></nav>
   </main>
 
   <dialog id="dialogo" aria-labelledby="dialogo-titulo">
     <form id="form" novalidate>
       <h2 id="dialogo-titulo">Nuevo producto</h2>
+      <p class="leyenda"><span class="obligatorio" aria-hidden="true">*</span> Campo obligatorio</p>
       <div id="form-error" class="form-error oculto" role="alert"></div>
 
       <div class="fila">
         <div class="campo">
-          <label for="f-sku">SKU</label>
-          <input type="text" id="f-sku" maxlength="20">
+          <label for="f-sku">SKU <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input type="text" id="f-sku" maxlength="20" aria-required="true">
         </div>
         <div class="campo">
-          <label for="f-name">Nombre</label>
-          <input type="text" id="f-name" maxlength="120">
+          <label for="f-name">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input type="text" id="f-name" maxlength="120" aria-required="true">
         </div>
       </div>
 
       <div class="fila">
         <div class="campo">
-          <label for="f-category">Categoría</label>
-          <select id="f-category"><option value="">Selecciona una categoría</option></select>
+          <label for="f-category">Categoría <span class="obligatorio" aria-hidden="true">*</span></label>
+          <select id="f-category" aria-required="true"><option value="">Selecciona una categoría</option></select>
         </div>
         <div class="campo">
-          <label for="f-supplier">Proveedor</label>
-          <select id="f-supplier"><option value="">Selecciona un proveedor</option></select>
+          <label for="f-supplier">Proveedor <span class="obligatorio" aria-hidden="true">*</span></label>
+          <select id="f-supplier" aria-required="true"><option value="">Selecciona un proveedor</option></select>
         </div>
       </div>
 
       <div class="fila">
         <div class="campo">
-          <label for="f-price">Precio de venta</label>
-          <input type="number" id="f-price" min="0" step="0.01">
+          <label for="f-price">Precio de venta <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input type="number" id="f-price" min="0" step="0.01" aria-required="true">
         </div>
         <div class="campo">
-          <label for="f-stock">Stock</label>
-          <input type="number" id="f-stock" min="0" step="1" value="0">
+          <label for="f-stock">Stock <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input type="number" id="f-stock" min="0" step="1" value="0" aria-required="true">
         </div>
       </div>
 
-      <label class="check"><input type="checkbox" id="f-active" checked> Producto activo</label>
+      <label class="check"><input type="checkbox" id="f-active" checked aria-describedby="ayuda-activo"> Producto activo</label>
+      <p class="ayuda" id="ayuda-activo">Indica si el producto está disponible en el catálogo para la venta. Si lo desmarcas queda como inactivo, pero no se elimina: así conservas su historial de ventas.</p>
 
       <div class="form-acciones">
         <button type="button" id="btn-cancelar">Cancelar</button>

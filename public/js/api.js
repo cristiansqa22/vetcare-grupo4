@@ -3,63 +3,101 @@
 // Si se abre desde otro lugar (Live Server, doble clic), apunta a localhost:3000.
 const BASE_URL = location.port === '3000' ? '' : 'http://localhost:3000';
 
-async function request(ruta, opciones = {}) {
-  let res;
-  try {
-    res = await fetch(BASE_URL + ruta, {
-      headers: { 'Content-Type': 'application/json' },
-      ...opciones
-    });
-  } catch {
-    throw new Error('No se pudo conectar con el servidor. ¿Está corriendo "node index.js"?');
+// Error que conserva el código HTTP para que cada pantalla decida cómo mostrarlo
+class ApiError extends Error {
+  constructor(httpStatus, message) {
+    super(message);
+    this.httpStatus = httpStatus;
   }
-  let datos = null;
-  try { datos = await res.json(); } catch { /* respuesta sin cuerpo */ }
-  if (!res.ok) {
-    throw new Error((datos && datos.error) || `Error ${res.status} del servidor`);
-  }
-  return datos;
 }
 
-// Cada función = una ruta del backend 
+// Mensaje claro según el código HTTP (200/201 van por el camino de éxito)
+function buildErrorMessage(httpStatus, serverMessage) {
+  const detail = serverMessage || 'Sin detalle del servidor';
+  switch (httpStatus) {
+    case 400: return `Error de validación (HTTP 400): ${detail}`;
+    case 404: return `Recurso no encontrado (HTTP 404): ${detail}`;
+    case 409: return `Conflicto de integridad (HTTP 409): ${detail}`;
+    default:  return `Error del servidor (HTTP ${httpStatus}): ${detail}`;
+  }
+}
+
+// 400 y 404 = aviso (el usuario puede corregir). 409, 500 y red caída = error.
+function alertTypeForStatus(httpStatus) {
+  return httpStatus === 400 || httpStatus === 404 ? 'warning' : 'danger';
+}
+
+// Todas las llamadas al backend pasan por aquí: valida httpResponse.ok y httpResponse.status
+async function requestApi(route, requestOptions = {}) {
+  let httpResponse;
+  try {
+    httpResponse = await fetch(BASE_URL + route, {
+      cache: 'no-store', // siempre datos frescos: evita respuestas 304 del caché del navegador
+      headers: { 'Content-Type': 'application/json' },
+      ...requestOptions
+    });
+  } catch (networkError) {
+    throw new ApiError(0, 'Error de conexión con el servidor Express. ¿Está corriendo "node index.js"?');
+  }
+
+  let responseData = null;
+  try {
+    responseData = await httpResponse.json();
+  } catch (parseError) {
+    // respuesta sin cuerpo JSON
+  }
+
+  if (!httpResponse.ok) {
+    throw new ApiError(httpResponse.status, buildErrorMessage(httpResponse.status, responseData && responseData.error));
+  }
+  return { httpStatus: httpResponse.status, data: responseData };
+}
+
+// Cada función = una ruta del backend (útil para explicar en la sustentación)
 const api = {
-  listarProductos: (q = '', categoryId = '') => {
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    if (categoryId) params.set('category_id', categoryId);
-    const qs = params.toString();
-    return request('/api/products' + (qs ? '?' + qs : ''));           // GET /api/products
+  listProducts: (searchText = '', categoryId = '') => {
+    const queryParams = new URLSearchParams();
+    if (searchText) queryParams.set('search', searchText);
+    if (categoryId) queryParams.set('category_id', categoryId);
+    const queryString = queryParams.toString();
+    return requestApi('/api/products' + (queryString ? '?' + queryString : ''));   // GET /api/products
   },
-  obtenerProducto: (id) => request(`/api/products/${id}`),            // GET /api/products/:id
-  crearProducto: (datos) =>
-    request('/api/products', { method: 'POST', body: JSON.stringify(datos) }),          // POST
-  editarProducto: (id, datos) =>
-    request(`/api/products/${id}`, { method: 'PUT', body: JSON.stringify(datos) }),     // PUT
-  eliminarProducto: (id) =>
-    request(`/api/products/${id}`, { method: 'DELETE' }),                               // DELETE
-  categorias: () => request('/api/categories'),                       // GET /api/categories
-  proveedores: () => request('/api/suppliers'),                       // GET /api/suppliers
-  reporte: (nombre) => request(`/api/reports/${nombre}`)              // GET /api/reports/...
+  getProduct: (productId) => requestApi(`/api/products/${productId}`),              // GET /api/products/:id
+  createProduct: (productPayload) =>
+    requestApi('/api/products', { method: 'POST', body: JSON.stringify(productPayload) }),          // POST
+  updateProduct: (productId, productPayload) =>
+    requestApi(`/api/products/${productId}`, { method: 'PUT', body: JSON.stringify(productPayload) }), // PUT
+  deleteProduct: (productId) =>
+    requestApi(`/api/products/${productId}`, { method: 'DELETE' }),                                 // DELETE
+  listCategories: () => requestApi('/api/categories'),                              // GET /api/categories
+  listSuppliers: () => requestApi('/api/suppliers'),                                // GET /api/suppliers
+  getReport: (reportName) => requestApi(`/api/reports/${reportName}`)               // GET /api/reports/...
 };
 
 // Crea elementos del DOM sin innerHTML (evita inyectar HTML desde los datos)
-function el(tag, props = {}, ...hijos) {
-  const nodo = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'class') nodo.className = v;
-    else if (k === 'text') nodo.textContent = v;
-    else if (k.startsWith('on')) nodo.addEventListener(k.slice(2), v);
-    else nodo.setAttribute(k, v);
+function buildElement(tagName, properties = {}, ...children) {
+  const element = document.createElement(tagName);
+  for (const [propertyName, propertyValue] of Object.entries(properties)) {
+    if (propertyName === 'class') element.className = propertyValue;
+    else if (propertyName === 'text') element.textContent = propertyValue;
+    else if (propertyName.startsWith('on')) element.addEventListener(propertyName.slice(2), propertyValue);
+    else element.setAttribute(propertyName, propertyValue);
   }
-  hijos.flat().forEach(h => h != null && nodo.append(h));
-  return nodo;
+  children.flat().forEach(child => child != null && element.append(child));
+  return element;
 }
 
-function mostrarToast(mensaje, tipo = 'ok') {
-  const cont = document.getElementById('toasts');
-  const t = el('div', { class: `toast ${tipo}`, role: tipo === 'error' ? 'alert' : 'status', text: mensaje });
-  cont.append(t);
-  setTimeout(() => t.remove(), 4500);
+// alertType: 'success' | 'warning' | 'danger'
+function showAlert(message, alertType = 'success') {
+  const container = document.getElementById('toasts');
+  const durationMs = alertType === 'success' ? 4500 : 7000;
+  const alertBox = buildElement('div', {
+    class: `toast ${alertType}`,
+    role: alertType === 'success' ? 'status' : 'alert',
+    text: message
+  });
+  container.append(alertBox);
+  setTimeout(() => alertBox.remove(), durationMs);
 }
 
-const pesos = (v) => '$' + Number(v).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+const formatCurrency = (amount) => '$' + Number(amount).toLocaleString('es-CO', { maximumFractionDigits: 0 });
