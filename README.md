@@ -143,7 +143,6 @@ La base de datos `vetcare` se inicializó en Neon ejecutando en orden los script
 ### Listado, búsqueda y filtros de productos
 <img width="1600" height="850" alt="image" src="https://github.com/user-attachments/assets/9b511766-9885-43be-8c49-f7b765b8115a" />
 
-
 ### Formulario crear / editar producto
 <img width="1600" height="850" alt="image" src="https://github.com/user-attachments/assets/1a182d17-fe36-414f-a9f9-c1483bd9b2ea" />
 
@@ -160,4 +159,25 @@ La base de datos `vetcare` se inicializó en Neon ejecutando en orden los script
 ### Página de reportes
 <img width="1600" height="850" alt="image" src="https://github.com/user-attachments/assets/0d1be0ea-fbd3-46f1-b349-f51b339312a9" />
 <img width="1600" height="850" alt="image" src="https://github.com/user-attachments/assets/d88643a3-113b-4b6f-895a-a8c0cde406c1" />
+
+### Pruebas QA en Thunder Client
+<img width="722" height="946" alt="Captura de pantalla 2026-12-02 194935" src="https://github.com/user-attachments/assets/781e0a50-44fc-4ec9-860b-2e5a83930214" />
+<img width="729" height="954" alt="Captura de pantalla 2026-12-02 194957" src="https://github.com/user-attachments/assets/a53fda54-266c-4aca-b7f8-230fcece40d7" />
+<img width="725" height="943" alt="Captura de pantalla 2026-12-02 195018" src="https://github.com/user-attachments/assets/3bdd7844-282c-415f-9c29-90c0acde82d2" />
+<img width="724" height="954" alt="Captura de pantalla 2026-12-02 195913" src="https://github.com/user-attachments/assets/6a35fdcf-d0d1-4424-93fe-89bc5840f26d" />
+<img width="717" height="819" alt="Captura de pantalla 2026-12-02 201546" src="https://github.com/user-attachments/assets/7d8d5178-4e54-42f9-8494-4bee16807851" />
+<img width="732" height="846" alt="Captura de pantalla 2026-12-02 201649" src="https://github.com/user-attachments/assets/3a6400b1-5781-4911-988f-f38b88918832" />
+<img width="738" height="895" alt="Captura de pantalla 2026-12-02 201738" src="https://github.com/user-attachments/assets/9b65cd8a-29c2-4b0f-82e0-389ae6d634a2" />
+<img width="728" height="942" alt="Captura de pantalla 2026-12-02 213052" src="https://github.com/user-attachments/assets/19df65ff-548f-44fe-afb9-fd2a76ee8621" />
+<img width="721" height="972" alt="Captura de pantalla 2026-12-02 213133" src="https://github.com/user-attachments/assets/d4dd5504-7f05-4b7b-a5aa-a49c5e8bf3aa" />
+<img width="732" height="936" alt="Captura de pantalla 2026-12-02 213153" src="https://github.com/user-attachments/assets/75f8f6e8-82f5-4106-9bcb-83f1ff605404" />
+
+
+
+
+
+
+
+
+
 
