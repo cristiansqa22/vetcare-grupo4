@@ -3,25 +3,76 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075078">
   <title>Reportes · VetCare</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body class="pagina-reportes">
   <header class="topbar">
-    <span class="brand">VetCare</span>
-    <nav>
+    <a class="brand" href="index.html" aria-label="VetCare, ir a productos"><img class="brand-logo" src="img/logo.png" alt="VetCare"></a>
+    <nav aria-label="Navegación principal">
       <a href="index.html">Productos</a>
       <a href="reportes.html" aria-current="page">Reportes</a>
     </nav>
   </header>
 
-  <main>
-    <h1>Reportes de la tienda</h1>
-    <div id="reportes"></div>
+  <main class="reportes-main">
+    <section class="reportes-heading">
+      <div>
+        <span class="eyebrow">ANÁLISIS DE LA TIENDA</span>
+        <h1>Reportes de VetCare</h1>
+        <p>Consulta el movimiento comercial, identifica oportunidades y supervisa tu inventario.</p>
+      </div>
+      <div class="reportes-actions">
+        <span id="ultima-actualizacion" class="update-status" aria-live="polite">Consultando información…</span>
+        <button id="actualizar-reportes" class="primary refresh-button" type="button">↻ Actualizar datos</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="indicadores" aria-label="Indicadores generales">
+      <article class="kpi-card kpi-revenue">
+        <div class="kpi-icon" aria-hidden="true">$</div>
+        <div><p>Facturación registrada</p><strong id="kpi-facturacion">—</strong><span>Según el detalle de ventas</span></div>
+      </article>
+      <article class="kpi-card kpi-sales">
+        <div class="kpi-icon" aria-hidden="true">▤</div>
+        <div><p>Ventas realizadas</p><strong id="kpi-ventas">—</strong><span>Operaciones registradas</span></div>
+      </article>
+      <article class="kpi-card kpi-units">
+        <div class="kpi-icon" aria-hidden="true">▦</div>
+        <div><p>Unidades vendidas</p><strong id="kpi-unidades">—</strong><span>Unidades acumuladas</span></div>
+      </article>
+      <article class="kpi-card kpi-unsold">
+        <div class="kpi-icon" aria-hidden="true">!</div>
+        <div><p>Productos sin ventas</p><strong id="kpi-sin-ventas">—</strong><span>Oportunidades de rotación</span></div>
+      </article>
+    </section>
+
+    <section class="overview-grid" aria-label="Resumen del rendimiento">
+      <article class="overview-card ranking-card">
+        <div class="section-title-row">
+          <div><span class="eyebrow">RENDIMIENTO COMERCIAL</span><h2>Ranking de categorías</h2><p>Participación de cada categoría en la facturación.</p></div>
+          <span class="mini-tag">Por ingresos</span>
+        </div>
+        <div id="ranking-categorias" class="ranking-list"><p class="estado">Cargando categorías…</p></div>
+      </article>
+      <article class="overview-card insights-card">
+        <div class="section-title-row">
+          <div><span class="eyebrow">LECTURA RÁPIDA</span><h2>Hallazgos de la tienda</h2><p>Datos destacados calculados desde los reportes.</p></div>
+          <span class="insight-symbol" aria-hidden="true">✦</span>
+        </div>
+        <div id="hallazgos" class="insight-list"><p class="estado">Analizando información…</p></div>
+      </article>
+    </section>
+
+    <section class="tables-heading">
+      <div><span class="eyebrow">DETALLE Y CONSULTA</span><h2>Informes detallados</h2><p>Busca, filtra y ordena los registros de cada informe.</p></div>
+      <span class="live-label"><span></span> Actualización automática cada 30 segundos</span>
+    </section>
+    <div id="reportes" class="reports-grid" aria-live="polite"></div>
   </main>
 
   <div id="toasts" aria-live="polite"></div>
-
   <script src="js/api.js"></script>
   <script src="js/reportes.js"></script>
 </body>

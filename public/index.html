@@ -6,9 +6,9 @@
   <title>Productos · VetCare</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body class="pagina-productos">
   <header class="topbar">
-    <span class="brand">VetCare</span>
+    <a class="brand" href="index.html" aria-label="VetCare, ir a productos"><img class="brand-logo" src="img/logo.png" alt="VetCare"></a>
     <nav>
       <a href="index.html" aria-current="page">Productos</a>
       <a href="reportes.html">Reportes</a>
@@ -16,20 +16,28 @@
   </header>
 
   <main>
-    <h1>Productos</h1>
+    <section class="products-heading">
+      <div class="products-heading-icon" aria-hidden="true">▦</div>
+      <div>
+        <span class="eyebrow">INVENTARIO DE LA TIENDA</span>
+        <h1>Productos</h1>
+        <p>Gestiona el inventario de productos veterinarios</p>
+      </div>
+    </section>
 
-    <div class="toolbar">
+    <section class="products-panel"><div class="toolbar products-toolbar">
       <input type="search" id="buscar" placeholder="Buscar por nombre o SKU" aria-label="Buscar por nombre o SKU">
       <select id="filtro-categoria" aria-label="Filtrar por categoría">
         <option value="">Todas las categorías</option>
       </select>
-      <button id="btn-nuevo" class="primary" type="button">Nuevo producto</button>
+      <button id="btn-actualizar-productos" type="button" class="refresh-button">↻ Actualizar</button>
+      <button id="btn-nuevo" class="primary" type="button">＋ Nuevo producto</button>
     </div>
 
-    <p id="resumen" class="resumen" aria-live="polite"></p>
+    <div class="products-table-meta"><p id="resumen" class="resumen" aria-live="polite"></p><span id="productos-sync" class="sync-note">Actualización automática cada 30 segundos</span></div>
 
-    <div class="table-wrap">
-      <table>
+    <div class="table-wrap products-table-wrap">
+      <table class="products-table">
         <thead>
           <tr>
             <th>SKU</th><th>Producto</th><th>Categoría</th><th>Proveedor</th>
@@ -40,7 +48,7 @@
       </table>
     </div>
 
-    <nav id="paginacion" class="paginacion" aria-label="Paginación de productos"></nav>
+    <nav id="paginacion" class="paginacion" aria-label="Paginación de productos"></nav></section>
   </main>
 
   <dialog id="dialogo" aria-labelledby="dialogo-titulo">
@@ -52,13 +60,15 @@
       <div class="fila">
         <div class="campo">
           <label for="f-sku">SKU <span class="obligatorio" aria-hidden="true">*</span></label>
-          <input type="text" id="f-sku" maxlength="20" aria-required="true">
+          <input type="text" id="f-sku" maxlength="20" aria-required="true" aria-describedby="ayuda-bloqueados">
         </div>
         <div class="campo">
           <label for="f-name">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
           <input type="text" id="f-name" maxlength="120" aria-required="true">
         </div>
       </div>
+
+      <p class="ayuda oculto" id="ayuda-bloqueados">El SKU identifica al producto y no se puede modificar al editar.</p>
 
       <div class="fila">
         <div class="campo">

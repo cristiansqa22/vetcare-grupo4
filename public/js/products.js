@@ -1,6 +1,7 @@
 // ===== Pantalla del CRUD de productos =====
 const PAGE_SIZE = 10;            // productos por página
 let editingProductId = null;
+let editingOriginalSku = null;   // SKU original: al editar nunca se envía uno distinto
 let searchTimer = null;
 let allProducts = [];            // resultado completo de GET /api/products
 let currentPage = 1;
@@ -147,8 +148,16 @@ function showFormError(message, alertType = 'danger') {
   errorBox.classList.toggle('warning', alertType === 'warning');
 }
 
+// Al editar, el SKU se muestra desactivado: identifica al producto y no se puede cambiar
+function setSkuLocked(isLocked) {
+  getElement('#f-sku').disabled = isLocked;
+  getElement('#ayuda-bloqueados').classList.toggle('oculto', !isLocked);
+}
+
 function openNewProductForm() {
   editingProductId = null;
+  editingOriginalSku = null;
+  setSkuLocked(false);
   getElement('#form').reset();
   getElement('#f-active').checked = true;
   getElement('#f-stock').value = 0;
@@ -162,6 +171,7 @@ async function openEditProductForm(productId) {
   try {
     const { data: product } = await api.getProduct(productId);
     editingProductId = productId;
+    editingOriginalSku = product.sku;
     getElement('#f-sku').value = product.sku;
     getElement('#f-name').value = product.name;
     getElement('#f-category').value = product.category_id;
@@ -170,8 +180,10 @@ async function openEditProductForm(productId) {
     getElement('#f-stock').value = product.stock;
     getElement('#f-active').checked = product.is_active;
     getElement('#dialogo-titulo').textContent = 'Editar producto';
+    setSkuLocked(true);
     showFormError('');
     getElement('#dialogo').showModal();
+    getElement('#f-name').focus();   // el SKU está bloqueado: el cursor empieza en el nombre
   } catch (apiError) {
     showAlert(apiError.message, alertTypeForStatus(apiError.httpStatus));
   }
@@ -190,8 +202,9 @@ function validateProductForm(productPayload) {
 
 async function saveProduct(submitEvent) {
   submitEvent.preventDefault();
+  const isEditing = editingProductId !== null;
   const productPayload = {
-    sku: getElement('#f-sku').value.trim(),
+    sku: isEditing ? editingOriginalSku : getElement('#f-sku').value.trim(),
     name: getElement('#f-name').value.trim(),
     category_id: Number(getElement('#f-category').value) || '',
     supplier_id: Number(getElement('#f-supplier').value) || '',
@@ -202,7 +215,6 @@ async function saveProduct(submitEvent) {
   const validationError = validateProductForm(productPayload);
   if (validationError) return showFormError(validationError, 'warning');
 
-  const isEditing = editingProductId !== null;
   const saveButton = getElement('#btn-guardar');
   saveButton.disabled = true;
   try {
@@ -252,3 +264,39 @@ getElement('#buscar').addEventListener('input', () => {
 
 loadSelectLists();
 loadProductsTable();
+
+
+/* Sincronización automática del inventario:
+   consulta nuevamente la API cada 30 segundos, sin tocar el formulario abierto. */
+let productsRefreshing = false;
+async function refreshProductsAutomatically() {
+  if (document.hidden || productsRefreshing) return;
+  const dialog = getElement('#dialogo');
+  if (dialog && dialog.open) return;
+  productsRefreshing = true;
+  try {
+    await loadProductsTable();
+    const sync = getElement('#productos-sync');
+    if (sync) {
+      sync.textContent = `Actualizado ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · actualización automática cada 30 s`;
+    }
+  } finally {
+    productsRefreshing = false;
+  }
+}
+
+const refreshProductsButton = getElement('#btn-actualizar-productos');
+if (refreshProductsButton) {
+  refreshProductsButton.addEventListener('click', async () => {
+    refreshProductsButton.disabled = true;
+    try {
+      await refreshProductsAutomatically();
+    } finally {
+      refreshProductsButton.disabled = false;
+    }
+  });
+}
+setInterval(refreshProductsAutomatically, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshProductsAutomatically();
+});
