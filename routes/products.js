@@ -3,7 +3,7 @@ const router = express.Router();
 const database = require('../db');
 
 
-router.get('/', async (request, response) => {
+router.get('/', async (request, response) => {      //obtener todos los productos
  const searchText = request.query.search || '';
   const searchPattern = `%${searchText}%`;
   const categoryId = request.query.category_id
@@ -38,7 +38,7 @@ router.get('/', async (request, response) => {
 });
 
 
-router.get('/:id', async (request, response) => {
+router.get('/:id', async (request, response) => {       //obtener productos por id
   const productId = request.params.id;
 
   try {
@@ -74,7 +74,7 @@ router.get('/:id', async (request, response) => {
 });
 
 
-router.post('/', async (request, response) => {
+router.post('/', async (request, response) => {         //crear un producto
   const {
     sku,
     name,
@@ -124,7 +124,7 @@ router.post('/', async (request, response) => {
   }
 });
 
-router.put('/:id', async (request, response) => {
+router.put('/:id', async (request, response) => {          //actualizar un producto
   const productId = request.params.id;
   const {
     sku,
@@ -155,17 +155,15 @@ router.put('/:id', async (request, response) => {
   try {
     const updateResult = await database.query(
       `UPDATE vetcare.products
-       SET sku = $1,
-           name = $2,
-           category_id = $3,
-           supplier_id = $4,
-           sale_price = $5,
-           stock = $6,
-           is_active = $7
-       WHERE id = $8
+       SET name = $1,
+           category_id = $2,
+           supplier_id = $3,
+           sale_price = $4,
+           stock = $5,
+           is_active = $6
+       WHERE id = $7
        RETURNING *`,
       [
-        sku.trim(),
         name.trim(),
         category_id,
         supplier_id,
@@ -189,7 +187,7 @@ router.put('/:id', async (request, response) => {
   }
 });
 
-router.delete('/:id', async (request, response) => {
+router.delete('/:id', async (request, response) => {          //eliminar un producto
   const productId = request.params.id;
 
   try {

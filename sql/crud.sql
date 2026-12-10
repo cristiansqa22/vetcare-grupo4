@@ -45,14 +45,13 @@ RETURNING *;
 
 -- 4. ACTUALIZAR PRODUCTO EXISTENTE (PUT /api/products/:id)
 UPDATE vetcare.products
-SET sku = $1,
-    name = $2,
-    category_id = $3,
-    supplier_id = $4,
-    sale_price = $5,
-    stock = $6,
-    is_active = $7
-WHERE id = $8
+SET name = $1,
+    category_id = $2,
+    supplier_id = $3,
+    sale_price = $4,
+    stock = $5,
+    is_active = $6
+WHERE id = $7
 RETURNING *;
 
 -- 5. ELIMINAR PRODUCTO (DELETE /api/products/:id)
