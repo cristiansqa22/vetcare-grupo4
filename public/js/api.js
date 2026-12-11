@@ -1,7 +1,9 @@
 // ===== Configuración y utilidades compartidas =====
 // Si la página se abre desde el servidor (puerto 3000) usa rutas relativas.
 // Si se abre desde otro lugar (Live Server, doble clic), apunta a localhost:3000.
-const BASE_URL = location.port === '3000' ? '' : 'http://localhost:3000';
+const BASE_URL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port !== '3000'
+  ? 'http://localhost:3000'
+  : '';
 
 // Error que conserva el código HTTP para que cada pantalla decida cómo mostrarlo
 class ApiError extends Error {
