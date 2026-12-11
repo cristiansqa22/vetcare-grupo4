@@ -18,7 +18,9 @@ async function loadProductsTable({ keepTableOnError = false } = {}) {
   const categoryId = getElement('#filtro-categoria').value;
   try {
     const { data: products } = await api.listProducts(searchText, categoryId);
-    allProducts = products;
+    // Orden alfabético en español sin distinguir mayúsculas ni tildes (la base ordena "a" después de "Z")
+    allProducts = [...products].sort((firstProduct, secondProduct) =>
+      firstProduct.name.localeCompare(secondProduct.name, 'es', { sensitivity: 'base', numeric: true }));
     renderProductsPage();
     return true;
   } catch (apiError) {
