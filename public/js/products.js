@@ -1,5 +1,7 @@
 // ===== Pantalla del CRUD de productos =====
 const PAGE_SIZE = 10;            // productos por página
+const MAX_PRICE = 99999999.99;   // límites razonables para no desbordar la columna de la base
+const MAX_STOCK = 2147483647;
 let editingProductId = null;
 let editingOriginalSku = null;   // SKU original: al editar nunca se envía uno distinto
 let searchTimer = null;
@@ -9,20 +11,25 @@ let currentPage = 1;
 const getElement = (selector) => document.querySelector(selector);
 
 // ---------- Listado: GET /api/products ----------
-async function loadProductsTable() {
+// Devuelve true si la consulta funcionó. Con keepTableOnError (actualización automática) un fallo
+// no borra la tabla que ya se está mostrando: solo se avisa en la nota de sincronización.
+async function loadProductsTable({ keepTableOnError = false } = {}) {
   const searchText = getElement('#buscar').value.trim();
   const categoryId = getElement('#filtro-categoria').value;
   try {
     const { data: products } = await api.listProducts(searchText, categoryId);
     allProducts = products;
     renderProductsPage();
+    return true;
   } catch (apiError) {
+    if (keepTableOnError && allProducts.length) return false;
     allProducts = [];
     getElement('#resumen').textContent = '';
     getElement('#paginacion').replaceChildren();
     getElement('#tabla-body').replaceChildren(buildElement('tr', {},
       buildElement('td', { class: 'vacio', colspan: '8', text: apiError.message })));
     showAlert(apiError.message, alertTypeForStatus(apiError.httpStatus));
+    return false;
   }
 }
 
@@ -51,6 +58,27 @@ function renderProductsPage() {
   renderPagination(totalPages);
 }
 
+// Icono SVG (lápiz / papelera) dibujado con createElementNS, sin innerHTML
+function buildIcon(pathDefinitions) {
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(svgNamespace, 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('width', '18');
+  icon.setAttribute('height', '18');
+  icon.setAttribute('fill', 'none');
+  icon.setAttribute('stroke', 'currentColor');
+  icon.setAttribute('stroke-width', '2');
+  icon.setAttribute('stroke-linecap', 'round');
+  icon.setAttribute('stroke-linejoin', 'round');
+  icon.setAttribute('aria-hidden', 'true');
+  pathDefinitions.forEach(definition => {
+    const path = document.createElementNS(svgNamespace, 'path');
+    path.setAttribute('d', definition);
+    icon.append(path);
+  });
+  return icon;
+}
+
 function buildProductRow(product) {
   const stock = Number(product.stock);
   return buildElement('tr', {},
@@ -62,8 +90,14 @@ function buildProductRow(product) {
     buildElement('td', { class: 'num' }, stock <= 5 ? buildElement('span', { class: 'stock-bajo', text: stock }) : String(stock)),
     buildElement('td', {}, buildElement('span', { class: `badge ${product.is_active ? 'activo' : 'inactivo'}`, text: product.is_active ? 'Activo' : 'Inactivo' })),
     buildElement('td', { class: 'acciones' },
-      buildElement('button', { class: 'small', type: 'button', onclick: () => openEditProductForm(product.id) }, 'Editar'),
-      buildElement('button', { class: 'small danger', type: 'button', onclick: () => deleteProduct(product) }, 'Eliminar')
+      buildElement('button', {
+        class: 'small icon-button', type: 'button', title: 'Editar producto', 'aria-label': `Editar ${product.name}`,
+        onclick: () => openEditProductForm(product.id)
+      }, buildIcon(['M12 20h9', 'M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z'])),
+      buildElement('button', {
+        class: 'small danger icon-button', type: 'button', title: 'Eliminar producto', 'aria-label': `Eliminar ${product.name}`,
+        onclick: () => deleteProduct(product)
+      }, buildIcon(['M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6']))
     )
   );
 }
@@ -194,9 +228,12 @@ function validateProductForm(productPayload) {
   if (!productPayload.sku || !productPayload.name) return 'El SKU y el nombre del producto son obligatorios';
   if (!productPayload.category_id || !productPayload.supplier_id) return 'Debes seleccionar una categoría y un proveedor';
   if (!(Number(productPayload.sale_price) > 0)) return 'El precio de venta debe ser mayor que 0';
+  if (!/^\d+(\.\d{1,2})?$/.test(String(productPayload.sale_price).trim())) return 'El precio debe tener como máximo 2 decimales';
+  if (Number(productPayload.sale_price) > MAX_PRICE) return `El precio no puede superar ${MAX_PRICE.toLocaleString('es-CO')}`;
   if (productPayload.stock === '' || !Number.isInteger(Number(productPayload.stock)) || Number(productPayload.stock) < 0) {
     return 'El stock debe ser un número entero mayor o igual a 0';
   }
+  if (Number(productPayload.stock) > MAX_STOCK) return `El stock no puede superar ${MAX_STOCK.toLocaleString('es-CO')}`;
   return null;
 }
 
@@ -246,6 +283,20 @@ async function deleteProduct(product) {
   }
 }
 
+// ---------- Límites de precio y stock: se aplican al escribir, sin mostrar mensajes ----------
+// El campo no deja pasar de 2 decimales ni de los máximos; el valor se ajusta solo.
+getElement('#f-price').addEventListener('input', (inputEvent) => {
+  const priceInput = inputEvent.target;
+  const [integerPart, decimalPart = ''] = priceInput.value.split('.');
+  if (decimalPart.length > 2) priceInput.value = `${integerPart}.${decimalPart.slice(0, 2)}`;
+  if (Number(priceInput.value) > MAX_PRICE) priceInput.value = MAX_PRICE;
+});
+getElement('#f-stock').addEventListener('input', (inputEvent) => {
+  const stockInput = inputEvent.target;
+  if (stockInput.value.includes('.')) stockInput.value = stockInput.value.split('.')[0];
+  if (Number(stockInput.value) > MAX_STOCK) stockInput.value = MAX_STOCK;
+});
+
 // ---------- Eventos ----------
 getElement('#btn-nuevo').addEventListener('click', openNewProductForm);
 getElement('#btn-cancelar').addEventListener('click', () => getElement('#dialogo').close());
@@ -267,7 +318,7 @@ loadProductsTable();
 
 
 /* Sincronización automática del inventario:
-   consulta nuevamente la API cada 30 segundos, sin tocar el formulario abierto. */
+   consulta nuevamente la API cada minuto, sin tocar el formulario abierto. */
 let productsRefreshing = false;
 async function refreshProductsAutomatically() {
   if (document.hidden || productsRefreshing) return;
@@ -275,10 +326,13 @@ async function refreshProductsAutomatically() {
   if (dialog && dialog.open) return;
   productsRefreshing = true;
   try {
-    await loadProductsTable();
+    const refreshWorked = await loadProductsTable({ keepTableOnError: true });
     const sync = getElement('#productos-sync');
     if (sync) {
-      sync.textContent = `Actualizado ${new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · actualización automática cada 30 s`;
+      const timeText = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      sync.textContent = refreshWorked
+        ? `Actualizado ${timeText} · actualización automática cada minuto`
+        : `No se pudo actualizar (${timeText}). Se mostrarán los últimos datos cargados; se reintentará en un minuto.`;
     }
   } finally {
     productsRefreshing = false;
@@ -296,7 +350,7 @@ if (refreshProductsButton) {
     }
   });
 }
-setInterval(refreshProductsAutomatically, 30000);
+setInterval(refreshProductsAutomatically, 60000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshProductsAutomatically();
 });

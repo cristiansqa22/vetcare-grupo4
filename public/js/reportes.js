@@ -27,6 +27,17 @@ const COLUMN_LABELS = {
 };
 const PAGE_SIZE = 8;
 
+// Fecha local en formato AAAA-MM-DD (la que usa <input type="date">); null si el valor no es una fecha
+function toLocalIsoDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function formatIsoDate(isoDate) {
+  const [year, month, day] = isoDate.split('-');
+  return `${Number(day)}/${Number(month)}/${year}`;
+}
+
 // Números de página con puntos suspensivos: 1 2 3 … 25 (siempre la primera, la última y las vecinas de la actual)
 function getPageNumbers(totalPages, activePage) {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (unused, index) => index + 1);
@@ -153,18 +164,45 @@ function makeFilterControls(report, rows, onChange) {
   });
   const dateColumn = columns.find(column => DATE_COLUMNS.test(column));
   if (dateColumn) {
-    const from = buildElement('input', { type: 'date', 'aria-label': 'Fecha inicial' });
-    const to = buildElement('input', { type: 'date', 'aria-label': 'Fecha final' });
-    from.addEventListener('change', () => onChange({ from: from.value, dateColumn }));
-    to.addEventListener('change', () => onChange({ to: to.value, dateColumn }));
+    // Límites: desde la primera venta registrada hasta hoy (o la última venta, si fuera posterior)
+    const rowDates = rows.map(row => toLocalIsoDate(row[dateColumn])).filter(Boolean).sort();
+    const todayIso = toLocalIsoDate(new Date());
+    const minimumDate = rowDates[0] || '2000-01-01';
+    const maximumDate = rowDates.length && rowDates[rowDates.length - 1] > todayIso ? rowDates[rowDates.length - 1] : todayIso;
+    const dateLimits = { min: minimumDate, max: maximumDate };
+    const from = buildElement('input', { type: 'date', 'aria-label': 'Fecha inicial', ...dateLimits });
+    const to = buildElement('input', { type: 'date', 'aria-label': 'Fecha final', ...dateLimits });
+    const dateErrorMessage = buildElement('p', { class: 'filter-error', role: 'alert', hidden: '' });
+
+    // Valida el rango de fechas: dentro de límites razonables y "Desde" no posterior a "Hasta"
+    function validateDateRange() {
+      let message = '';
+      [from.value, to.value].forEach(value => {
+        if (value && (value < minimumDate || value > maximumDate)) {
+          message = `La fecha debe estar entre ${formatIsoDate(minimumDate)} (primera venta) y ${formatIsoDate(maximumDate)}.`;
+        }
+      });
+      if (!message && from.value && to.value && from.value > to.value) {
+        message = 'La fecha inicial no puede ser posterior a la fecha final.';
+      }
+      const hasError = message !== '';
+      dateErrorMessage.textContent = message;
+      dateErrorMessage.hidden = !hasError;
+      [from, to].forEach(input => input.toggleAttribute('aria-invalid', hasError));
+      // Con error no se filtra por fecha: se avisa al usuario en vez de mostrar una tabla vacía sin explicación
+      onChange({ from: from.value, to: to.value, dateColumn, dateError: hasError });
+    }
+    from.addEventListener('change', validateDateRange);
+    to.addEventListener('change', validateDateRange);
     controls.append(buildElement('label', { class: 'filter-date' }, buildElement('span', { text: 'Desde' }), from));
     controls.append(buildElement('label', { class: 'filter-date' }, buildElement('span', { text: 'Hasta' }), to));
+    controls.append(dateErrorMessage);
   }
   return controls;
 }
 
 function createReportCard(report, rows) {
-  const state = { search: '', category: '', categoryColumn: '', from: '', to: '', page: 1, sortColumn: '', sortDirection: 'asc' };
+  const state = { search: '', category: '', categoryColumn: '', from: '', to: '', dateError: false, page: 1, sortColumn: '', sortDirection: 'asc' };
   reportState.set(report.route, state);
   const body = buildElement('div', { class: 'report-body' });
   const card = buildElement('section', { class: 'reporte', id: `reporte-${report.route}` },
@@ -189,10 +227,9 @@ function createReportCard(report, rows) {
       const haystack = Object.values(row).map(value => safeText(value).toLocaleLowerCase('es')).join(' ');
       if (state.search && !haystack.includes(state.search.toLocaleLowerCase('es'))) return false;
       if (state.category && String(row[state.categoryColumn]) !== state.category) return false;
-      if (state.dateColumn && (state.from || state.to)) {
-        const date = new Date(row[state.dateColumn]);
-        if (!Number.isNaN(date.getTime())) {
-          const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      if (state.dateColumn && !state.dateError && (state.from || state.to)) {
+        const iso = toLocalIsoDate(row[state.dateColumn]);
+        if (iso) {
           if (state.from && iso < state.from) return false;
           if (state.to && iso > state.to) return false;
         }
@@ -330,5 +367,5 @@ function refreshReportsAutomatically() {
   if (document.hidden || userIsUsingReportFilters() || userIsTypingInReports()) return;
   loadAllReports({ silent: true });
 }
-setInterval(refreshReportsAutomatically, 30000);
+setInterval(refreshReportsAutomatically, 60000);
 document.addEventListener('visibilitychange', refreshReportsAutomatically);
